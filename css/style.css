@@ -124,6 +124,11 @@ body {
 .brand-text strong { font-size: 16px; letter-spacing: 1px; }
 .brand-text small { font-size: 11.5px; color: var(--muted); letter-spacing: .3px; }
 
+/* 品牌行：标志 + 右侧的管理 / 主题按钮 */
+.side-top { display: flex; align-items: center; gap: 6px; }
+.side-top .brand { flex: 1; min-width: 0; }
+.side-acts { display: flex; gap: 2px; flex: none; padding-bottom: 6px; }
+
 .search-box {
   position: relative;
   display: flex;
@@ -214,7 +219,8 @@ body {
 .crumbs b { color: var(--text); font-weight: 600; }
 .crumbs .sep { opacity: .5; }
 
-.topbar-actions { display: flex; align-items: center; gap: 8px; }
+/* 桌面放侧边栏品牌行，窄屏才回到顶栏 */
+.topbar-actions { display: none; align-items: center; gap: 8px; }
 
 .icon-btn {
   display: grid; place-items: center;
@@ -228,6 +234,22 @@ body {
 }
 .icon-btn:hover { border-color: var(--border-strong); color: var(--text); }
 .icon-btn svg { width: 16px; height: 16px; }
+
+/* 侧栏内的小号按钮：无边框，hover 才浮现 */
+.icon-btn.sm {
+  width: 28px; height: 28px;
+  border-radius: 8px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+.icon-btn.sm svg { width: 15px; height: 15px; }
+.icon-btn.sm:hover { background: var(--panel-2); border-color: var(--border); color: var(--text); }
+.icon-btn.sm[aria-pressed="true"] {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 38%, transparent);
+}
 .ic-moon { display: none; }
 [data-theme="dark"] .ic-sun { display: none; }
 [data-theme="dark"] .ic-moon { display: block; }
@@ -759,6 +781,9 @@ table.mt tr:last-child td { border-bottom: 0; }
     overflow-x: auto; overflow-y: hidden;
   }
   .brand { padding: 0; flex: none; }
+  .side-top { flex: none; }
+  .side-acts { display: none; }
+  .topbar-actions { display: flex; }
   .brand-logo { width: 32px; height: 32px; border-radius: 9px; }
   .brand-text { display: none; }
   .search-box { flex: 1; min-width: 120px; max-width: 240px; height: 32px; }
@@ -1264,6 +1289,7 @@ body.managing .search-box input { cursor: not-allowed; }
     border: 0;
   }
   body.managing .brand { display: none; }
+  body.managing .side-top { display: none; }
   body.managing .search-box { max-width: none; height: 32px; }
   body.managing .sidebar::after { display: none; }
   body.managing .nav {

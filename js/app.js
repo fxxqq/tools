@@ -51,7 +51,8 @@
     link: svg('<path d="M10.2 13.8a4.2 4.2 0 0 0 6 0l2.6-2.6a4.2 4.2 0 0 0-6-6l-1.4 1.4"/><path d="M13.8 10.2a4.2 4.2 0 0 0-6 0l-2.6 2.6a4.2 4.2 0 0 0 6 6l1.4-1.4"/>'),
     diff: svg('<rect x="3.5" y="3.5" width="7" height="17" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="17" rx="1.6"/><path d="M5.5 8.5h3M5.5 12h3M5.5 15.5h2M15.5 8.5h3M15.5 12h3M15.5 15.5h2"/>'),
     palette: svg('<path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.8-.8 1.8-1.8 0-.5-.2-.9-.5-1.2-.3-.4-.5-.8-.5-1.2 0-1 .8-1.8 1.8-1.8H17a4 4 0 0 0 4-4c0-4.4-4-8-9-8z"/><circle cx="7.6" cy="11.2" r="1.1" fill="currentColor" stroke="none"/><circle cx="10.4" cy="7.4" r="1.1" fill="currentColor" stroke="none"/><circle cx="15.2" cy="7.9" r="1.1" fill="currentColor" stroke="none"/><circle cx="17.2" cy="12.2" r="1.1" fill="currentColor" stroke="none"/>'),
-    hash: svg('<path d="M9.5 3.5L7.5 20.5"/><path d="M16.5 3.5L14.5 20.5"/><path d="M4.5 8.5h15"/><path d="M3.5 15.5h15"/>')
+    hash: svg('<path d="M9.5 3.5L7.5 20.5"/><path d="M16.5 3.5L14.5 20.5"/><path d="M4.5 8.5h15"/><path d="M3.5 15.5h15"/>'),
+    home: svg('<path d="M4 10.5L12 4l8 6.5"/><path d="M6.5 9.5V20h11V9.5"/>')
   };
 
   const view = document.getElementById('view');
@@ -59,7 +60,8 @@
   const crumbs = document.getElementById('crumbs');
   const searchInput = document.getElementById('toolSearch');
   const menuBar = document.getElementById('menuBar');
-  const menuBtn = document.getElementById('menuBtn');
+  /* 桌面在侧边栏、窄屏在顶栏，各有一份，故按属性批量取 */
+  const menuBtns = document.querySelectorAll('[data-menu-toggle]');
   let cleanup = null;
   let managing = false;
 
@@ -95,7 +97,8 @@
     const alive = TOOLS.map(function (t) { return t.id; });
     // 清掉已经不存在的工具；版本升级后新增的工具追加到末尾
     s.order = s.order.filter(function (id) { return alive.indexOf(id) >= 0; });
-    s.hidden = s.hidden.filter(function (id) { return alive.indexOf(id) >= 0; });
+    // 「全部工具」是固定入口、不在 TOOLS 里，但也允许被隐藏，单独放行
+    s.hidden = s.hidden.filter(function (id) { return id === 'home' || alive.indexOf(id) >= 0; });
     alive.forEach(function (id) {
       if (s.order.indexOf(id) < 0) s.order.push(id);
     });
@@ -146,9 +149,12 @@
 
   /* ---------------- 侧边导航 ---------------- */
   function buildNav() {
-    let html = '<div class="nav-group"><a class="nav-item" href="#home" data-id="home">' +
-      svg('<path d="M4 10.5L12 4l8 6.5"/><path d="M6.5 9.5V20h11V9.5"/>') +
-      '<span class="nav-label">全部工具</span></a></div>';
+    let html = '';
+    /* 「全部工具」也能在管理模式下下掉；隐藏后仍可从左上角标志或首页回到 #home */
+    if (!isHidden('home')) {
+      html += '<div class="nav-group"><a class="nav-item" href="#home" data-id="home">' +
+        ICONS.home + '<span class="nav-label">全部工具</span></a></div>';
+    }
 
     const gs = groups(false);
     if (!gs.length) {
@@ -399,9 +405,21 @@
   const I_PLUS = svg('<path d="M12 5v14"/><path d="M5 12h14"/>');
 
   function buildManage() {
-    const hiddenCount = menu.hidden.length;
+    const hiddenCount = TOOLS.filter(function (t) { return isHidden(t.id); }).length;
     let html = '<div class="mg-head"><span>管理菜单</span>' +
       '<small>' + (TOOLS.length - hiddenCount) + ' / ' + TOOLS.length + ' 已显示</small></div>';
+
+    /* 「全部工具」固定在最前，只能下掉 / 加回，不参与排序 */
+    const homeOff = isHidden('home');
+    html += '<div class="nav-group mg-group"><div class="nav-group-title">导航</div>' +
+      '<div class="mg-item' + (homeOff ? ' is-off' : '') + '" data-id="home">' +
+      '<span class="mg-ico">' + ICONS.home + '</span>' +
+      '<span class="mg-name">全部工具</span>' +
+      '<span class="mg-ops">' +
+      (homeOff
+        ? '<button type="button" class="mg-btn mg-add" data-act="add" title="添加到菜单" aria-label="添加到菜单">' + I_PLUS + '</button>'
+        : '<button type="button" class="mg-btn mg-danger" data-act="remove" title="从菜单移除" aria-label="从菜单移除">' + I_CROSS + '</button>') +
+      '</span></div></div>';
 
     groups(true).forEach(function (g) {
       const on = g.items.filter(function (t) { return !isHidden(t.id); });
@@ -470,7 +488,7 @@
   function setManaging(on) {
     managing = on;
     document.body.classList.toggle('managing', on);
-    menuBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    menuBtns.forEach(function (b) { b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
     menuBar.hidden = !on;
     searchInput.value = '';
     searchInput.disabled = on;
@@ -512,8 +530,8 @@
     refreshManage();
   });
 
-  menuBtn.addEventListener('click', function () {
-    setManaging(!managing);
+  menuBtns.forEach(function (b) {
+    b.addEventListener('click', function () { setManaging(!managing); });
   });
 
   document.getElementById('menuDone').addEventListener('click', function () {
@@ -593,8 +611,10 @@
   let saved = null;
   try { saved = localStorage.getItem('dt-theme'); } catch (e) { saved = null; }
   applyTheme(saved || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
-  document.getElementById('themeBtn').addEventListener('click', function () {
-    applyTheme(root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+  document.querySelectorAll('[data-theme-toggle]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      applyTheme(root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+    });
   });
 
   /* ---------------- 全局复制 ---------------- */
