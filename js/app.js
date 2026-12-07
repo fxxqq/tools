@@ -12,7 +12,7 @@
     'json', 'timestamp', 'codec', 'radix',
     'regex', 'diff', 'format',
     'qrcode', 'random', 'color',
-    'img-compress', 'img-convert',
+    'img-compress', 'img-convert', 'qr-decode',
     'url', 'jwt', 'cron', 'file-hash'
   ];
 
@@ -46,6 +46,7 @@
     code: svg('<path d="M9 6l-5 6 5 6"/><path d="M15 6l5 6-5 6"/>'),
     dice: svg('<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><circle cx="8.5" cy="8.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="15.5" cy="8.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="8.5" cy="15.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="15.5" cy="15.5" r="1.3" fill="currentColor" stroke="none"/>'),
     qr: svg('<rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1.2"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="1.2"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1.2"/><path d="M14 14h2.6v2.6H14zM17.8 17.8h2.7v2.7h-2.7zM17.9 14H20"/><path d="M14.2 18.3h2"/>'),
+    scan: svg('<path d="M4 9V6.5A2.5 2.5 0 0 1 6.5 4H9"/><path d="M15 4h2.5A2.5 2.5 0 0 1 20 6.5V9"/><path d="M20 15v2.5a2.5 2.5 0 0 1-2.5 2.5H15"/><path d="M9 20H6.5A2.5 2.5 0 0 1 4 17.5V15"/><path d="M7 12h10"/>'),
     image: svg('<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="M20.5 16l-4.4-4.2L6 20"/>'),
     convert: svg('<path d="M4 8h13"/><path d="M14 4.5L17.5 8 14 11.5"/><path d="M20 16H7"/><path d="M10 12.5L6.5 16 10 19.5"/>'),
     link: svg('<path d="M10.2 13.8a4.2 4.2 0 0 0 6 0l2.6-2.6a4.2 4.2 0 0 0-6-6l-1.4 1.4"/><path d="M13.8 10.2a4.2 4.2 0 0 0-6 0l-2.6 2.6a4.2 4.2 0 0 0 6 6l1.4-1.4"/>'),
@@ -129,6 +130,12 @@
     return sortByMenu(TOOLS.filter(function (t) { return !isHidden(t.id); }));
   }
 
+  /** 菜单里第一个可见工具（即侧边栏第一个 tab） */
+  function firstVisibleTool() {
+    const list = visibleTools();
+    return list.length ? list[0] : null;
+  }
+
   /**
    * 按分组归集工具。
    * all = false 时排除已隐藏的工具（用于正常导航和首页）。
@@ -197,8 +204,8 @@
     let html = '<div class="view-inner fade-in">' +
       '<div class="hero">' +
       '<div class="hero-slogan">方寸之间，得心应手</div>' +
-      '<h1>方寸<em>工具箱</em>，一个页面搞定 16 件开发者日常</h1>' +
-      '<p>Base64 编解码、JSON、时间戳、进制、JWT、Cron、正则、文本对比、代码美化、随机密码、颜色、图片压缩与二维码 —— 全部在浏览器本地完成，不上传任何数据。</p>' +
+      '<h1>方寸<em>工具箱</em>，一个页面搞定 17 件开发者日常</h1>' +
+      '<p>Base64 编解码、JSON、时间戳、进制、JWT、Cron、正则、文本对比、代码美化、随机密码、颜色、图片压缩与二维码生成 / 解码 —— 全部在浏览器本地完成，不上传任何数据。</p>' +
       '<div class="hero-stats">' +
       '<div><b>' + list.length + '</b><span>实用工具</span></div>' +
       '<div><b>0</b><span>运行时依赖</span></div>' +
@@ -226,7 +233,7 @@
     }
     view.innerHTML = html;
     crumbs.innerHTML = '<b>全部工具</b>';
-    document.title = '方寸工具箱｜Base64 编解码、JSON 格式化等 16 个开发者在线工具';
+    document.title = '方寸工具箱｜Base64 编解码、JSON 格式化等 17 个开发者在线工具';
     setMetaDescription(HOME_DESC);
     mountAds();
   }
@@ -384,7 +391,19 @@
       try { cleanup(); } catch (e) { /* ignore */ }
       cleanup = null;
     }
-    const id = (location.hash || '').replace(/^#/, '') || 'home';
+    let id = (location.hash || '').replace(/^#/, '') || 'home';
+
+    /* 「全部工具」被隐藏（菜单里没有它）时，不展示首页，直接落到第一个可见工具 */
+    if (id === 'home' && isHidden('home')) {
+      const first = firstVisibleTool();
+      if (first) {
+        id = first.id;
+        if ((location.hash || '').replace(/^#/, '') !== first.id) {
+          history.replaceState(null, '', '#' + first.id);
+        }
+      }
+    }
+
     const tool = TOOLS.find(function (t) { return t.id === id; });
     if (tool) {
       renderTool(tool);

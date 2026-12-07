@@ -5,7 +5,7 @@
   说明：当前站点使用 hash 路由（/#json），# 之后的内容不会发送给服务器，
   搜索引擎无法将其视为独立页面，因此这里只提交首页。
 
-  如果后续改为 History API 路由（/json、/cron …），请把 16 个工具的
+  如果后续改为 History API 路由（/json、/cron …），请把 17 个工具的
   独立 URL 一并加进来，并配合 sitemap 的分片策略。
 -->
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"

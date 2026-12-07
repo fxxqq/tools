@@ -513,7 +513,7 @@
         '  <div class="card">' +
         '    <div class="card-title">内容与参数</div>' +
         '    <label class="field"><span>内容（文本 / 网址 / WiFi 密码等）</span>' +
-        '      <textarea class="input" id="qrText" style="min-height:104px" spellcheck="false" placeholder="https://example.com">https://www.workbuddy.cn</textarea></label>' +
+        '      <textarea class="input" id="qrText" style="min-height:104px" spellcheck="false" placeholder="https://example.com">https://zm94.com</textarea></label>' +
         '    <div class="row" style="margin-top:12px">' +
         '      <label class="field" style="width:150px"><span>容错级别</span>' +
         '        <select class="input sm" id="qrLevel"><option value="L">L（7%）</option><option value="M" selected>M（15%）</option><option value="Q">Q（25%）</option><option value="H">H（30%）</option></select></label>' +
@@ -664,6 +664,263 @@
       });
 
       render();
+    }
+  });
+
+  /* ============================ 二维码解码 ============================ */
+
+  function decodeQrImage(file) {
+    return decodeImage(file).then(function (decoded) {
+      const sw = decoded.width, sh = decoded.height;
+      const maxEdge = 2400;
+      /* 大图先等比缩小控制耗时；过小的截图放大，让每个模块有更多像素 */
+      let scale = Math.min(1, maxEdge / Math.max(sw, sh));
+      if (Math.max(sw, sh) < 240) scale = Math.min(4, 480 / Math.max(sw, sh));
+      const w = Math.max(1, Math.round(sw * scale));
+      const h = Math.max(1, Math.round(sh * scale));
+
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      /* 透明背景的二维码统一铺白底，避免透明区域被当成深色模块 */
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, w, h);
+      ctx.drawImage(decoded.source, 0, 0, w, h);
+
+      let text = '';
+      try {
+        const data = ctx.getImageData(0, 0, w, h);
+        const code = window.jsQR ? window.jsQR(data.data, w, h, { inversionAttempts: 'attemptBoth' }) : null;
+        text = code ? code.data : '';
+      } finally {
+        decoded.release();
+      }
+      return { text: text, width: sw, height: sh };
+    });
+  }
+
+  registerTool({
+    id: 'qr-decode',
+    name: '二维码解码',
+    group: '图片工具',
+    icon: 'scan',
+    desc: '上传或粘贴二维码图片，本地识别其中的文字与链接',
+    seoTitle: '二维码解码 - 在线识别二维码图片内容',
+    seoDesc: '在线二维码解码：上传、拖拽或粘贴二维码图片，自动识别其中的文字与网址，支持批量图片，纯浏览器本地识别，图片不上传。',
+    html: function () {
+      return '' +
+        '<div class="tool-head"><h1><span class="th-icon" data-icon="scan"></span>二维码解码</h1>' +
+        '<p>上传或粘贴二维码图片，自动识别其中的文字与链接。识别全程在浏览器本地完成，图片不会上传到任何服务器。</p></div>' +
+        '<div class="grid-2 wide-left">' +
+        '  <div class="card">' +
+        '    <div class="card-title">选择图片</div>' +
+        '    <div class="dropzone" id="qdDrop">' +
+        '      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' +
+        '        <path d="M4 9V6.5A2.5 2.5 0 0 1 6.5 4H9"></path><path d="M15 4h2.5A2.5 2.5 0 0 1 20 6.5V9"></path>' +
+        '        <path d="M20 15v2.5a2.5 2.5 0 0 1-2.5 2.5H15"></path><path d="M9 20H6.5A2.5 2.5 0 0 1 4 17.5V15"></path>' +
+        '        <path d="M7 12h10"></path></svg>' +
+        '      <b>点击、拖拽或 Ctrl+V 粘贴图片</b>' +
+        '      <small>支持 JPG / PNG / WEBP / GIF 截图，可多选</small>' +
+        '    </div>' +
+        '    <input type="file" id="qdFile" accept="image/*" multiple hidden>' +
+        '    <div class="row" style="margin-top:12px">' +
+        '      <span class="hint" id="qdStatus">尚未选择图片</span>' +
+        '      <span class="spacer"></span>' +
+        '      <button class="btn sm ghost" id="qdClear">清空</button>' +
+        '    </div>' +
+        '    <div class="file-list" id="qdList" style="max-height:360px;overflow:auto"></div>' +
+        '  </div>' +
+        '  <div class="card">' +
+        '    <div class="card-title">识别结果 <span class="ct-sub" id="qdMeta"></span></div>' +
+        '    <div id="qdEmpty" class="hint" style="padding:40px 0;text-align:center">上传图片后自动识别</div>' +
+        '    <div id="qdResult" hidden>' +
+        '      <img id="qdPreview" alt="二维码预览" style="display:block;max-width:100%;max-height:180px;margin:0 auto 12px;border-radius:8px;box-shadow:var(--shadow)">' +
+        '      <textarea class="input mono" id="qdText" readonly spellcheck="false" style="min-height:170px;resize:vertical;font-size:13px;line-height:1.6"></textarea>' +
+        '      <div class="row" style="margin-top:12px">' +
+        '        <button class="btn primary" id="qdCopy">复制结果</button>' +
+        '        <a class="btn" id="qdOpen" target="_blank" rel="noopener noreferrer" hidden>打开链接</a>' +
+        '        <span class="spacer"></span>' +
+        '        <span class="hint" id="qdType"></span>' +
+        '      </div>' +
+        '    </div>' +
+        '    <div class="hint" style="margin-top:14px">识别失败时，可把图片放大、裁剪到二维码区域，或换一张更清晰的图片重试。</div>' +
+        '  </div>' +
+        '</div>';
+    },
+    mount: function (root) {
+      const drop = root.querySelector('#qdDrop');
+      const fileInput = root.querySelector('#qdFile');
+      const list = root.querySelector('#qdList');
+      const status = root.querySelector('#qdStatus');
+      const empty = root.querySelector('#qdEmpty');
+      const result = root.querySelector('#qdResult');
+      const preview = root.querySelector('#qdPreview');
+      const textEl = root.querySelector('#qdText');
+      const meta = root.querySelector('#qdMeta');
+      const typeEl = root.querySelector('#qdType');
+      const openLink = root.querySelector('#qdOpen');
+      const entries = [];
+      let uid = 0;
+      let activeId = null;
+
+      const URL_RE = /^https?:\/\/\S+$/i;
+
+      function findEntry(id) {
+        return entries.find(function (e) { return e.id === id; });
+      }
+
+      function showActive() {
+        const entry = findEntry(activeId);
+        if (!entry) {
+          empty.hidden = false;
+          empty.textContent = '上传图片后自动识别';
+          result.hidden = true;
+          meta.textContent = '';
+          return;
+        }
+        meta.textContent = entry.width ? entry.width + '×' + entry.height : '';
+
+        if (entry.status === 'ok') {
+          empty.hidden = true;
+          result.hidden = false;
+          preview.src = entry.thumb;
+          textEl.value = entry.text;
+          const isUrl = URL_RE.test(entry.text.trim());
+          openLink.hidden = !isUrl;
+          if (isUrl) openLink.href = entry.text.trim();
+          else openLink.removeAttribute('href');
+          typeEl.textContent = isUrl ? '链接' : entry.text.length + ' 个字符';
+          return;
+        }
+
+        result.hidden = true;
+        empty.hidden = false;
+        if (entry.status === 'pending') empty.textContent = '正在识别…';
+        else if (entry.status === 'error') empty.textContent = '识别失败：' + entry.error;
+        else empty.textContent = '未在这张图片中识别到二维码';
+      }
+
+      function render() {
+        const ok = entries.filter(function (e) { return e.status === 'ok'; }).length;
+        const pending = entries.filter(function (e) { return e.status === 'pending'; }).length;
+        if (!entries.length) status.textContent = '尚未选择图片';
+        else if (pending) status.textContent = '共 ' + entries.length + ' 张，正在识别…';
+        else status.textContent = '共 ' + entries.length + ' 张，识别成功 ' + ok + ' 张';
+
+        if (!entries.length) {
+          list.innerHTML = '';
+        } else {
+          list.innerHTML = entries.map(function (e) {
+            let pill = '<span class="pill">识别中…</span>';
+            if (e.status === 'ok') pill = '<span class="pill ok">已识别</span>';
+            else if (e.status === 'fail') pill = '<span class="pill err">未识别</span>';
+            else if (e.status === 'error') pill = '<span class="pill err">失败</span>';
+            return '<div class="file-item" data-id="' + e.id + '" style="cursor:pointer' +
+              (e.id === activeId ? ';border-color:var(--accent);background:var(--accent-soft)' : '') + '">' +
+              '<img src="' + e.thumb + '" alt="">' +
+              '<div><div class="fi-name">' + esc(e.file.name) + '</div>' +
+              '<div class="fi-meta"><span>' + Lib.formatBytes(e.file.size) + '</span>' +
+              (e.status === 'ok' ? '<span>' + e.text.length + ' 个字符</span>' : '') + '</div></div>' +
+              '<div class="fi-actions">' + pill + '</div></div>';
+          }).join('');
+        }
+        showActive();
+      }
+
+      function decodeEntry(entry) {
+        decodeQrImage(entry.file).then(function (res) {
+          entry.status = res.text ? 'ok' : 'fail';
+          entry.text = res.text;
+          entry.width = res.width;
+          entry.height = res.height;
+        }).catch(function (err) {
+          entry.status = 'error';
+          entry.error = err.message || '无法读取图片';
+        }).then(function () {
+          /* 当前选中项没有识别成功时，自动切到第一张成功的图片 */
+          if (entry.status === 'ok') {
+            const active = findEntry(activeId);
+            if (!active || active.status !== 'ok') activeId = entry.id;
+          }
+          render();
+        });
+      }
+
+      function addFiles(files) {
+        const arr = Array.prototype.filter.call(files, function (f) { return /^image\//.test(f.type); });
+        if (!arr.length) return Lib.toast('请选择图片文件', 'err');
+        if (!window.jsQR) return Lib.toast('二维码解码库未加载，请刷新页面重试', 'err');
+
+        const first = arr.length;
+        arr.forEach(function (f) {
+          entries.push({
+            id: 'qd' + (++uid), file: f, thumb: URL.createObjectURL(f),
+            status: 'pending', text: '', width: 0, height: 0
+          });
+        });
+        if (!activeId) activeId = entries[entries.length - first].id;
+        render();
+        entries.slice(-first).forEach(decodeEntry);
+      }
+
+      function onPaste(e) {
+        const items = e.clipboardData && e.clipboardData.items;
+        if (!items) return;
+        const files = [];
+        for (let i = 0; i < items.length; i++) {
+          if (items[i].kind === 'file' && /^image\//.test(items[i].type)) {
+            const f = items[i].getAsFile();
+            if (f) files.push(f);
+          }
+        }
+        if (!files.length) return;
+        e.preventDefault();
+        addFiles(files);
+        Lib.toast('已从剪贴板读取图片', 'ok');
+      }
+
+      drop.addEventListener('click', function () { fileInput.click(); });
+      fileInput.addEventListener('change', function () {
+        addFiles(fileInput.files);
+        fileInput.value = '';
+      });
+      ['dragenter', 'dragover'].forEach(function (ev) {
+        drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add('drag'); });
+      });
+      ['dragleave', 'drop'].forEach(function (ev) {
+        drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove('drag'); });
+      });
+      drop.addEventListener('drop', function (e) {
+        if (e.dataTransfer && e.dataTransfer.files.length) addFiles(e.dataTransfer.files);
+      });
+
+      list.addEventListener('click', function (e) {
+        const item = e.target.closest('.file-item');
+        if (!item) return;
+        activeId = item.dataset.id;
+        render();
+      });
+
+      root.querySelector('#qdCopy').addEventListener('click', function () {
+        Lib.copy(textEl.value);
+      });
+
+      root.querySelector('#qdClear').addEventListener('click', function () {
+        entries.forEach(function (e) { URL.revokeObjectURL(e.thumb); });
+        entries.length = 0;
+        activeId = null;
+        render();
+      });
+
+      document.addEventListener('paste', onPaste);
+
+      render();
+
+      return function () {
+        document.removeEventListener('paste', onPaste);
+        entries.forEach(function (e) { URL.revokeObjectURL(e.thumb); });
+      };
     }
   });
 })();
